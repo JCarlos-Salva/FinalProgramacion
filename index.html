@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WORLD TIME · Reloj mundial</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@300;500;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-view="home" data-dn="night">
+
+  <!-- Fondo: gradiente de respaldo + dos videos (para fundir uno con otro) + capa oscura -->
+  <div id="bg" aria-hidden="true">
+    <div id="bg-fallback"></div>
+    <div id="bg-shade"></div>
+  </div>
+
+  <header class="top">
+    <div class="brand">WORLD TIME</div>
+    <nav id="nav" aria-label="Secciones">
+      <button data-view="home">Reloj mundial</button>
+      <button data-view="explore">Explorar ciudades</button>
+      <button data-view="map">Mapa mundial</button>
+      <button data-view="compare">Comparar horarios</button>
+      <button data-view="alarms">Alarmas</button>
+      <button data-view="stopwatch">Cronómetro</button>
+      <button data-view="timer">Temporizador</button>
+      <button data-view="countdown">Cuenta regresiva</button>
+      <button data-view="quiz">Desafío 🎮</button>
+      <button data-view="achievements">Logros 🏅</button>
+    </nav>
+    <div class="settings">
+      <button id="set-theme" class="icon" title="Modo claro / oscuro">◐</button>
+      <button id="set-h12" class="icon" title="Formato 12 / 24 horas">24h</button>
+      <button id="set-video" class="icon" title="Activar o desactivar el video de fondo">▶</button>
+      <button id="set-sound" class="icon" title="Activar o desactivar el sonido">♪</button>
+      <button id="set-full" class="icon" title="Pantalla completa (modo presentación)">⛶</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- INICIO -->
+    <section id="view-home" class="view active">
+      <div class="hero" id="hero">
+        <!-- Escenario: video de la ciudad al centro, con la hora en el medio -->
+        <div class="stage" id="stage">
+          <div class="stage-fb" id="stage-fb"></div>
+          <video class="sv" muted loop playsinline autoplay></video>
+          <video class="sv" muted loop playsinline autoplay></video>
+          <div class="stage-shade"></div>
+          <svg class="analog" id="analog" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="face" cx="50" cy="50" r="47"/>
+            <g id="a-ticks"></g>
+            <line id="a-h" class="hand" x1="50" y1="50" x2="50" y2="29" stroke-width="3.5"/>
+            <line id="a-m" class="hand" x1="50" y1="50" x2="50" y2="16" stroke-width="2.5"/>
+            <line id="a-s" class="hand sec" x1="50" y1="57" x2="50" y2="11" stroke-width="1.2"/>
+            <circle class="hub" cx="50" cy="50" r="2.8"/>
+          </svg>
+          <div class="music">
+            <button id="mu-toggle" class="btn" title="Música de esta ciudad">♫ Música: no</button>
+            <input id="mu-vol" type="range" min="0" max="1" step="0.05" aria-label="Volumen de la música">
+          </div>
+          <p class="place"><span id="h-flag"></span> <span id="h-city"></span> · <span id="h-country"></span></p>
+          <div class="xbox xwrap"><pre id="h-time" class="xm"></pre></div>
+          <div class="stage-bot">
+            <p class="date" id="h-date"></p>
+            <div class="chips"><span id="h-tz"></span><span id="h-diff"></span><span id="h-dn"></span><span id="h-weather" hidden></span><span id="h-sun" hidden></span></div>
+            <div class="daybar" aria-hidden="true"><span id="sun">☀️</span></div>
+          </div>
+          <div class="ground"></div>
+          <div class="walker" id="walker" title="¡Haz clic en mí!">
+            <div class="bubble" id="bubble" hidden></div>
+            <div class="wbody" id="wbody"><div class="prop" id="prop"></div><pre class="xm" id="wsprite"></pre></div>
+          </div>
+        </div>
+        <p class="info" id="h-info"></p>
+        <div class="actions">
+          <button id="h-fav" class="btn">☆ Añadir a favoritas</button>
+          <button id="h-tour" class="btn">🌍 Vuelta al mundo</button>
+        </div>
+        <p class="hint tip">Tip: ← → cambian de ciudad · M activa la música · haz clic en el personaje 👆</p>
+      </div>
+      <section class="strip">
+        <h2>Otras ciudades · hora local</h2>
+        <div id="strip" class="stripgrid"></div>
+      </section>
+      <aside class="panel">
+        <h2>Favoritas</h2>
+        <div id="fav-list"></div>
+      </aside>
+    </section>
+
+    <!-- EXPLORAR -->
+    <section id="view-explore" class="view">
+      <h1>Explorar ciudades</h1>
+      <input id="search" class="field" type="search" placeholder="Buscar ciudad o país…" aria-label="Buscar ciudad">
+      <div id="city-grid" class="grid"></div>
+    </section>
+
+    <!-- MAPA -->
+    <section id="view-map" class="view">
+      <h1>Mapa mundial</h1>
+      <p class="hint">Toca un marcador para ver la hora y abrir esa ciudad. Ámbar = es de día, azul = es de noche. La sombra del mapa muestra dónde es de noche de verdad ahora mismo.</p>
+      <div id="map"></div>
+    </section>
+
+    <!-- COMPARAR -->
+    <section id="view-compare" class="view">
+      <h1>Comparar horarios</h1>
+      <p class="hint">Elige ciudades y mira qué hora es en cada una cuando en Lima sea la hora que indiques.</p>
+      <div id="cmp-chips" class="chipbar"></div>
+      <div class="row">
+        <label>Hora en Lima <input id="cmp-time" class="field" type="time"></label>
+        <button id="cmp-now" class="btn">Usar la hora actual</button>
+      </div>
+      <div id="cmp-result" class="panel"></div>
+      <h2>Mejor hora para reunirse</h2>
+      <p class="hint">Verde = horario laboral (9–18 h) · gris = fuera de horario · oscuro = noche. Las columnas son horas de Lima; la columna con borde es la hora actual.</p>
+      <div id="cmp-plan" class="panel"></div>
+    </section>
+
+    <!-- ALARMAS -->
+    <section id="view-alarms" class="view">
+      <h1>Alarmas</h1>
+      <form id="al-form" class="row panel">
+        <label>Hora <input id="al-time" class="field" type="time" required></label>
+        <label>Ciudad <select id="al-city" class="field"></select></label>
+        <label>Nombre <input id="al-label" class="field" type="text" maxlength="30" placeholder="Opcional"></label>
+        <button class="btn primary" type="submit">Crear alarma</button>
+      </form>
+      <p class="hint">Las alarmas suenan solo mientras esta página esté abierta.</p>
+      <button id="al-test" class="btn" type="button">Probar sonido y animación</button>
+      <div id="al-list"></div>
+    </section>
+
+    <!-- CRONÓMETRO -->
+    <section id="view-stopwatch" class="view">
+      <h1>Cronómetro</h1>
+      <div class="panel center">
+        <div class="xbox xwrap"><pre class="xm" id="sw-display"></pre></div>
+        <div class="row center">
+          <button id="sw-toggle" class="btn primary">Iniciar</button>
+          <button id="sw-lap" class="btn" disabled>Vuelta</button>
+          <button id="sw-reset" class="btn">Reiniciar</button>
+        </div>
+        <ol id="sw-laps" class="laps"></ol>
+      </div>
+    </section>
+
+    <!-- TEMPORIZADOR -->
+    <section id="view-timer" class="view">
+      <h1>Temporizador</h1>
+      <div class="panel center">
+        <div class="row center">
+          <label>Horas <input id="t-h" class="field num" type="number" min="0" max="99" value="0"></label>
+          <label>Minutos <input id="t-m" class="field num" type="number" min="0" max="59" value="5"></label>
+          <label>Segundos <input id="t-s" class="field num" type="number" min="0" max="59" value="0"></label>
+        </div>
+        <div class="xbox xwrap"><pre class="xm" id="t-display"></pre></div>
+        <div class="row center">
+          <button id="t-toggle" class="btn primary">Iniciar</button>
+          <button id="t-reset" class="btn">Reiniciar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUENTA REGRESIVA -->
+    <section id="view-countdown" class="view">
+      <h1>Cuenta regresiva</h1>
+      <form id="cd-form" class="row panel">
+        <label>Evento <input id="cd-name" class="field" type="text" maxlength="40" placeholder="Examen, viaje, cumpleaños…" required></label>
+        <label>Fecha y hora <input id="cd-date" class="field" type="datetime-local" required></label>
+        <button class="btn primary" type="submit">Añadir</button>
+        <button class="btn" type="button" id="cd-ny">Próximo Año Nuevo</button>
+      </form>
+      <div id="cd-list"></div>
+    </section>
+
+    <!-- DESAFÍO -->
+    <section id="view-quiz" class="view">
+      <h1>Desafío horario 🎮</h1>
+      <p class="hint">10 preguntas sobre husos horarios. Responde en menos de 5 segundos para ganar puntos extra y encadena aciertos para subir la racha.</p>
+      <div class="panel center">
+        <div class="qstats"><span>Ronda <b id="q-round">1</b>/10</span><span>Puntos <b id="q-score">0</b></span><span>Racha 🔥 <b id="q-streak">0</b></span><span>Récord <b id="q-best">0</b></span></div>
+        <div class="qbar"><i id="q-bar"></i></div>
+        <h2 id="q-text"></h2>
+        <div id="q-options" class="qopts"></div>
+        <p id="q-feedback" class="hint"></p>
+        <button id="q-next" class="btn primary" hidden>Siguiente</button>
+      </div>
+    </section>
+
+    <!-- LOGROS -->
+    <section id="view-achievements" class="view">
+      <h1>Logros 🏅</h1>
+      <p class="hint" id="ach-sum"></p>
+      <div id="ach-grid" class="grid badges"></div>
+      <p><button id="ach-reset" class="btn">Reiniciar logros</button></p>
+    </section>
+  </main>
+
+  <audio id="music" loop preload="none"></audio>
+
+  <!-- Pantalla de alarma: campana animada, ondas y botón para detener -->
+  <div id="ring" class="ring" hidden role="alertdialog" aria-labelledby="ring-title">
+    <div class="ring-box">
+      <div class="bellwrap"><i class="wave"></i><i class="wave"></i><i class="wave"></i><span class="bell" id="ring-icon">🔔</span></div>
+      <h2 id="ring-title">Alarma</h2>
+      <p id="ring-sub"></p>
+      <button id="ring-stop" class="btn primary">Detener</button>
+    </div>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/cities.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/clock.js"></script>
+  <script src="js/xmatrix.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/walker.js"></script>
+  <script src="js/planner.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/sun.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/achievements.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
